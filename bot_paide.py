@@ -10,7 +10,6 @@ import hmac
 import html
 import io
 import logging
-import os
 import random
 import secrets
 import shutil
@@ -52,15 +51,10 @@ from playwright.async_api import async_playwright
 # ============================================================
 #                         SOZLAMALAR
 # ============================================================
-# Token KODDA YOZILMAYDI. Render'da BOT_TOKEN o'zgaruvchisi orqali beriladi.
-# Noutbukda ishlatsangiz, shu papkadagi token.txt faylga (faqat token) yozing.
-BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
-if not BOT_TOKEN and Path("token.txt").exists():
+BOT_TOKEN = "9147234065:AAHhuRvQlD-s_G_1HAojrP9YLLtYmAGWWZY"
+# Tokenni shu yerga emas, shu papkadagi token.txt faylga (faqat token) ham yozsangiz bo'ladi.
+if Path("token.txt").exists():
     BOT_TOKEN = Path("token.txt").read_text(encoding="utf-8").strip()
-
-# Ma'lumotlar (baza, kalit, zaxira) saqlanadigan papka. Render'da DATA_DIR=/data (Disk) qo'yiladi.
-DATA_DIR = Path(os.getenv("DATA_DIR", "."))
-DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 ADMIN_ID = 6602050462            # asosiy admin (siz)
 # Chekni tekshiradigan adminlar. Masalan: [ADMIN_ID, 111111111, 222222222]
@@ -120,7 +114,7 @@ ERROR_SELECTORS = [
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(message)s",
-    handlers=[logging.FileHandler(DATA_DIR / "bot.log", encoding="utf-8"), logging.StreamHandler()],
+    handlers=[logging.FileHandler("bot.log", encoding="utf-8"), logging.StreamHandler()],
 )
 log = logging.getLogger("emaktab")
 logging.getLogger("aiogram").setLevel(logging.WARNING)
@@ -128,16 +122,13 @@ logging.getLogger("aiogram").setLevel(logging.WARNING)
 TZ = timezone(timedelta(hours=UTC_OFFSET))
 
 # ------------------------- parollarni shifrlash -------------------------
-KEY_FILE = DATA_DIR / "secret.key"
-if os.getenv("FERNET_KEY"):
-    fernet = Fernet(os.environ["FERNET_KEY"].strip().encode())
-else:
-    if not KEY_FILE.exists():
-        KEY_FILE.write_bytes(Fernet.generate_key())
-    fernet = Fernet(KEY_FILE.read_bytes())
+KEY_FILE = Path("secret.key")
+if not KEY_FILE.exists():
+    KEY_FILE.write_bytes(Fernet.generate_key())
+fernet = Fernet(KEY_FILE.read_bytes())
 
 # ------------------------------ baza ------------------------------------
-db = sqlite3.connect(str(DATA_DIR / "bot.db"), check_same_thread=False)
+db = sqlite3.connect("bot.db", check_same_thread=False)
 db.row_factory = sqlite3.Row
 
 
@@ -565,7 +556,8 @@ class LoginResult:
 
 
 if ":" not in BOT_TOKEN:
-    print("BOT_TOKEN topilmadi! Render'da BOT_TOKEN o'zgaruvchisini qo'shing (yoki token.txt ga yozing).")
+    print("BOT_TOKEN yozilmagan! token.txt fayliga tokenni yozing (yoki faylning tepasiga qo'ying).")
+    input("Chiqish uchun Enter bosing...")
     sys.exit(1)
 
 bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode="HTML"))
@@ -585,7 +577,7 @@ async def get_browser():
     if _browser is None or not _browser.is_connected():
         _browser = await _pw.chromium.launch(
             headless=HEADLESS,
-            args=["--disable-dev-shm-usage", "--disable-gpu", "--no-sandbox"],
+            args=["--disable-dev-shm-usage", "--disable-gpu"],
         )
     return _browser
 
@@ -1140,11 +1132,11 @@ async def housekeeping():
             pass
     # kunlik zaxira nusxa
     try:
-        (DATA_DIR / "backup").mkdir(exist_ok=True)
-        dst = sqlite3.connect(str(DATA_DIR / "backup" / f"bot_{t.isoformat()}.db"))
+        Path("backup").mkdir(exist_ok=True)
+        dst = sqlite3.connect(f"backup/bot_{t.isoformat()}.db")
         db.backup(dst)
         dst.close()
-        files = sorted((DATA_DIR / "backup").glob("bot_*.db"))
+        files = sorted(Path("backup").glob("bot_*.db"))
         for old in files[:-BACKUP_KEEP]:
             old.unlink(missing_ok=True)
     except Exception:
@@ -1745,9 +1737,9 @@ async def on_table_doc(message: Message, state: FSMContext):
     if d.file_size and d.file_size > MAX_UPLOAD_BYTES:
         await message.answer("Fayl juda katta (2 MB dan oshmasin).")
         return
-    (DATA_DIR / "tmp").mkdir(exist_ok=True)
+    Path("tmp").mkdir(exist_ok=True)
     ext = Path(d.file_name or "file.xlsx").suffix.lower() or ".xlsx"
-    path = (DATA_DIR / "tmp") / f"{uid}_{message.message_id}{ext}"
+    path = Path("tmp") / f"{uid}_{message.message_id}{ext}"
     try:
         await bot.download(d, destination=path)
         rows = read_table(path, d.file_name)
@@ -2816,7 +2808,7 @@ async def run_diagnostics() -> str:
     except Exception as e:
         lines.append(f"❌ Baza xatosi: {type(e).__name__}")
     lines.append(("✅" if KEY_FILE.exists() else "❌") + " Shifrlash kaliti (secret.key)")
-    backups = sorted((DATA_DIR / "backup").glob("bot_*.db")) if (DATA_DIR / "backup").exists() else []
+    backups = sorted(Path("backup").glob("bot_*.db")) if Path("backup").exists() else []
     lines.append(f"{'✅' if backups else '⚠️'} Zaxira nusxa: " + (backups[-1].name if backups else "hali yo'q"))
     lines.append(f"ℹ️ Jadval: {'⏸ to`xtatilgan' if get_set('paused') == '1' else '▶️ ishlayapti'}, "
                  f"ishchilar: {WORKERS}, navbatda: {queue.qsize()}, ketma-ket texnik xato: {tech_streak}")
