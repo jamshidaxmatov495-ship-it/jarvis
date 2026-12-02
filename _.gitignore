@@ -1,0 +1,7 @@
+token.txt
+secret.key
+bot.db
+bot.log
+backup/
+tmp/
+__pycache__/
