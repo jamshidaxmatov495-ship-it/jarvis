@@ -2,3 +2,4 @@ aiogram>=3.0,<4
 openpyxl
 cryptography
 playwright
+ddddocr
